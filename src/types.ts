@@ -1,4 +1,4 @@
-/** Medidas em mm. Na chapa vista de cima, x segue o comprimento e y segue a largura, com origem no fundo à esquerda. */
+/** Medidas em mm. Na chapa vista de cima, x segue o comprimento e y segue a largura, com origem em cima à esquerda. */
 export type Corner = 'tl' | 'tr' | 'bl' | 'br';
 
 export type Point = [number, number];
@@ -61,19 +61,17 @@ export interface Placement extends Rect {
   rotated: boolean;
 }
 
-export type Side = 'left' | 'right' | 'back' | 'front';
+export type Side = 'left' | 'right' | 'top' | 'bottom';
 
 export interface CutStep {
   /** 'x': linha numa posição do comprimento. 'y': linha numa posição da largura. */
   axis: 'x' | 'y';
   /** Faixa de material consumida pela serra. */
   band: Rect;
-  /** Pedaço que está sendo cortado. */
-  region: Rect;
-  /** Medida do lado que fica com a medida exata. */
-  measure: number;
-  /** De que lado medir, quando o pedaço não é um retângulo. */
-  from: Side | null;
+  /** Pedaço que está sendo cortado, dividido em retângulos. */
+  piece: Rect[];
+  /** De que lado medir. Esse lado fica com a medida exata, e a serra passa do outro lado do risco. */
+  from: Side;
   /** O corte passa rente a um canto interno. */
   corner: boolean;
 }
@@ -99,4 +97,19 @@ export interface Result {
   placedArea: number;
   usedArea: number;
   unusedSheets: number;
+}
+
+/** Uma chapa na tela. */
+export interface Slot {
+  key: string;
+  label: string;
+  stock: Stock;
+  /** Ausente na prévia das sobras. */
+  sheet?: Pick<SheetResult, 'placements' | 'cuts'>;
+}
+
+/** O que está na tela: a chapa inteira ou um dos cortes dela. */
+export interface StepRef {
+  sheet: number;
+  cut: number | null;
 }

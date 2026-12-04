@@ -1,28 +1,26 @@
-import { useState, type Ref } from 'react';
+import { useState } from 'react';
 import { describeCut, headline } from '../describe';
 import { stockLabel } from '../format';
 import { MIN_LEFTOVER } from '../optimizer/geometry';
-import type { Project, Result } from '../types';
+import { planLink } from '../share';
+import type { Project, Result, Slot, StepRef } from '../types';
 import { useUnits } from '../units';
-
-export interface StepRef {
-  sheet: number;
-  cut: number;
-}
+import { ShareDialog } from './ShareDialog';
 
 interface Props {
-  ref: Ref<HTMLElement>;
   project: Project;
   result: Result;
-  step: StepRef | null;
-  onStep: (step: StepRef | null) => void;
+  slots: Slot[];
+  step: StepRef;
+  onStep: (step: StepRef) => void;
 }
 
-export function Results({ ref, project, result, step, onStep }: Props) {
+export function Results({ project, result, slots, step, onStep }: Props) {
   const units = useUnits();
   const { len, size, unit } = units;
   const { unplaced, sheets, unusedSheets } = result;
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [link, setLink] = useState<string | null>(null);
   const complete = unplaced.length === 0;
   const use = result.usedArea ? Math.round((result.placedArea / result.usedArea) * 100) : 0;
 
@@ -38,8 +36,10 @@ export function Results({ ref, project, result, step, onStep }: Props) {
     }
   };
 
+  const share = async () => setLink(await planLink({ unit, parts: project.parts, slots }));
+
   return (
-    <aside className="results" ref={ref} aria-label="Resultado">
+    <aside className="results" aria-label="Resultado">
       <h2>{headline(result)}</h2>
 
       {!complete && (
@@ -72,15 +72,21 @@ export function Results({ ref, project, result, step, onStep }: Props) {
       </dl>
 
       {sheets.length > 0 && (
-        <button
-          type="button"
-          className="add wide"
-          disabled={exporting === 'busy'}
-          onClick={exportPlan}
-        >
-          {exporting === 'busy' ? 'Exportando…' : 'Exportar plano em PDF'}
-        </button>
+        <div className="actions">
+          <button type="button" className="add wide" onClick={share}>
+            Abrir no celular
+          </button>
+          <button
+            type="button"
+            className="add wide"
+            disabled={exporting === 'busy'}
+            onClick={exportPlan}
+          >
+            {exporting === 'busy' ? 'Exportando…' : 'Exportar plano em PDF'}
+          </button>
+        </div>
       )}
+      {link && <ShareDialog link={link} onClose={() => setLink(null)} />}
       {exporting === 'failed' && (
         <p className="problem" role="alert">
           Não foi possível criar o PDF. Tente exportar de novo.
@@ -99,13 +105,13 @@ export function Results({ ref, project, result, step, onStep }: Props) {
             <ol className="cuts" aria-label="Sequência de cortes">
               {s.cuts.map((c, j) => {
                 const { title, detail } = describeCut(c, units);
-                const active = step?.sheet === i && step.cut === j;
+                const active = step.sheet === i && step.cut === j;
                 return (
                   <li key={j}>
                     <button
                       type="button"
                       aria-pressed={active}
-                      onClick={() => onStep(active ? null : { sheet: i, cut: j })}
+                      onClick={() => onStep({ sheet: i, cut: active ? null : j })}
                     >
                       <b>{j + 1}</b>
                       <span>

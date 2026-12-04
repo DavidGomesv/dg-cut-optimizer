@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NumberField } from './components/NumberField';
 import { PartsForm } from './components/PartsForm';
-import { Results, type StepRef } from './components/Results';
+import { PlanView } from './components/PlanView';
+import { Results } from './components/Results';
 import { ShapeEditor } from './components/ShapeEditor';
 import { StockForm } from './components/StockForm';
 import { stockLabel } from './format';
-import type { Slot } from './scene/layout';
-import { Scene, type View } from './scene/Scene';
 import { boundsOf, outline } from './shape';
 import { loadProject, saveProject } from './storage';
-import type { CutMode, Project, Result, Unit } from './types';
+import type { CutMode, Project, Result, Slot, StepRef, Unit } from './types';
 import { UnitContext } from './units';
 import { findProblem, hasValidNotch, hasValidSize, MAX_SHEETS } from './validate';
 
@@ -22,17 +21,17 @@ const MODES: { id: CutMode; label: string; hint: string }[] = [
   },
 ];
 
+const START: StepRef = { sheet: 0, cut: null };
+
 export function App() {
   const [project, setProject] = useState(loadProject);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [step, setStep] = useState<StepRef | null>(null);
-  const [lift, setLift] = useState(0);
+  const [step, setStep] = useState(START);
   const [drawing, setDrawing] = useState<string | null>(null);
-  const [view, setView] = useState<View>({ kind: 'angle', n: 0 });
   const worker = useRef<Worker | null>(null);
-  const resultsRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
 
   useEffect(() => saveProject(project), [project]);
 
@@ -47,20 +46,20 @@ export function App() {
     stop();
     setFailed(false);
     setResult(null);
-    setStep(null);
-    setLift(0);
+    setStep(START);
     setProject((p) => ({ ...p, ...patch }));
   };
 
   const generate = () => {
     stop();
     setFailed(false);
-    setStep(null);
+    setStep(START);
     setBusy(true);
     const w = new Worker(new URL('./optimizer/worker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
     w.onmessage = (e: MessageEvent<Result>) => {
       stop();
+      setStep(START);
       setResult(e.data);
     };
     w.onerror = () => {
@@ -70,10 +69,10 @@ export function App() {
     w.postMessage(project);
   };
 
-  // No celular o resultado fica abaixo do formulário.
+  // No celular o plano fica acima do formulário.
   useEffect(() => {
     if (result && matchMedia('(max-width: 760px)').matches)
-      resultsRef.current?.scrollIntoView({ block: 'start' });
+      stageRef.current?.scrollIntoView({ block: 'start' });
   }, [result]);
 
   const { stocks, parts, settings } = project;
@@ -94,58 +93,25 @@ export function App() {
     );
   }, [stocks, result]);
 
-  const unplaced = useMemo(
-    () =>
-      (result?.unplaced ?? []).flatMap((u) =>
-        Array.from({ length: u.count }, () => parts.find((p) => p.id === u.partId)!),
-      ),
-    [result, parts],
-  );
-
+  // A chapa escolhida na prévia pode ter perdido as medidas.
+  const shown = step.sheet < slots.length ? step : START;
   const problem = findProblem(project);
   const drawn = stocks.find((s) => s.id === drawing);
-  const look = (kind: View['kind']) => setView((v) => ({ kind, n: v.n + 1 }));
 
   return (
     <UnitContext value={settings.unit}>
       <div className={result ? 'app has-result' : 'app'}>
-        <main className="stage" aria-label="Visualização em 3D">
+        <main className="stage" aria-label="Plano de corte" ref={stageRef}>
           {slots.length > 0 ? (
-            <>
-              <Scene
-                slots={slots}
-                parts={parts}
-                unplaced={unplaced}
-                lift={lift}
-                step={step}
-                view={view}
-              />
-              <div className="tools">
-                <button type="button" onClick={() => look('angle')}>
-                  Vista 3D
-                </button>
-                <button type="button" onClick={() => look('top')}>
-                  Vista de cima
-                </button>
-                {result && result.placedCount > 0 && (
-                  <label>
-                    Separar peças
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.01}
-                      value={lift}
-                      onChange={(e) => setLift(Number(e.target.value))}
-                    />
-                  </label>
-                )}
-              </div>
-            </>
+            <PlanView slots={slots} parts={parts} step={shown} onStep={setStep} />
           ) : (
             <p className="empty">Informe as medidas de uma sobra para vê-la aqui.</p>
           )}
         </main>
+
+        {result && (
+          <Results project={project} result={result} slots={slots} step={shown} onStep={setStep} />
+        )}
 
         <form
           className="panel"
@@ -214,19 +180,6 @@ export function App() {
             </button>
           </div>
         </form>
-
-        {result && (
-          <Results
-            ref={resultsRef}
-            project={project}
-            result={result}
-            step={step}
-            onStep={(s) => {
-              setLift(0);
-              setStep(s);
-            }}
-          />
-        )}
 
         {drawn && (
           <ShapeEditor

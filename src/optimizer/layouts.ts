@@ -1,14 +1,10 @@
 import type { CutStep, Rect, Side } from '../types';
 import { bounding, components, subtract, toGrid, type Region } from './region';
 
-export interface LayoutCut extends CutStep {
-  piece: Region;
-}
-
 /** Um jeito de transformar a sobra em retângulos usando só cortes retos. */
 export interface Layout {
   free: Rect[];
-  cuts: LayoutCut[];
+  cuts: CutStep[];
 }
 
 interface Line {
@@ -70,7 +66,7 @@ function stripLines(piece: Region, sizes: number[]): Line[] {
 }
 
 /** Passa a serra pela linha, de uma borda do material até a outra. */
-function saw(piece: Region, line: Line, kerf: number): { cut: LayoutCut; rest: Region[] } | null {
+function saw(piece: Region, line: Line, kerf: number): { cut: CutStep; rest: Region[] } | null {
   const { axis, at, dir, through } = line;
   const b = bounding(piece);
   const x = axis === 'x';
@@ -96,14 +92,12 @@ function saw(piece: Region, line: Line, kerf: number): { cut: LayoutCut; rest: R
     ? { x: from, y: a, w: to - from, h: length }
     : { x: a, y: from, w: length, h: to - from };
 
-  const near: Side = x ? 'left' : 'back';
-  const far: Side = x ? 'right' : 'front';
+  const near: Side = x ? 'left' : 'top';
+  const far: Side = x ? 'right' : 'bottom';
   return {
     cut: {
       axis,
       band: cleanRect(band),
-      region: cleanRect(b),
-      measure: clean(dir > 0 ? at - lo : hi - at),
       from: dir > 0 ? near : far,
       corner: line.corner,
       piece: piece.map(cleanRect),

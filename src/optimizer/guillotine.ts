@@ -31,13 +31,13 @@ export class GuillotineBin implements Bin {
     if (total - size <= EPS) return r;
     const lost = Math.min(k, total - size);
     const rest = total - size - k;
-    const step = { axis, region: r, measure: size, from: null, corner: false };
+    const step = { axis, piece: [r], corner: false };
     if (axis === 'x') {
-      this.cuts.push({ ...step, band: { x: r.x + size, y: r.y, w: lost, h: r.h } });
+      this.cuts.push({ ...step, from: 'left', band: { x: r.x + size, y: r.y, w: lost, h: r.h } });
       this.addFree({ x: r.x + size + k, y: r.y, w: rest, h: r.h });
       return { ...r, w: size };
     }
-    this.cuts.push({ ...step, band: { x: r.x, y: r.y + size, w: r.w, h: lost } });
+    this.cuts.push({ ...step, from: 'top', band: { x: r.x, y: r.y + size, w: r.w, h: lost } });
     this.addFree({ x: r.x, y: r.y + size + k, w: r.w, h: rest });
     return { ...r, h: size };
   }
@@ -70,7 +70,8 @@ export class GuillotineBin implements Bin {
     // Pedaços da divisão inicial que ficaram sem peças não precisam ser cortados.
     const intact: Region[] = [];
     const needed: CutStep[] = [];
-    for (const { piece, ...step } of this.layout.cuts) {
+    for (const step of this.layout.cuts) {
+      const { piece } = step;
       if (placed.some((p) => touches(piece, p))) needed.push(step);
       else if (!intact.some((i) => piece.some((r) => touches(i, r)))) intact.push(piece);
     }

@@ -6,10 +6,10 @@ import { NumberField } from './NumberField';
 import { RemoveButton } from './RemoveButton';
 
 const CORNERS: { id: Corner; label: string; path: string }[] = [
-  { id: 'tl', label: 'Fundo, à esquerda', path: 'M11 2h11v14H2V9h9z' },
-  { id: 'tr', label: 'Fundo, à direita', path: 'M2 2h11v7h9v7H2z' },
-  { id: 'bl', label: 'Frente, à esquerda', path: 'M2 2h20v14H11V9H2z' },
-  { id: 'br', label: 'Frente, à direita', path: 'M2 2h20v7h-9v7H2z' },
+  { id: 'tl', label: 'Em cima, à esquerda', path: 'M11 2h11v14H2V9h9z' },
+  { id: 'tr', label: 'Em cima, à direita', path: 'M2 2h11v7h9v7H2z' },
+  { id: 'bl', label: 'Embaixo, à esquerda', path: 'M2 2h20v14H11V9H2z' },
+  { id: 'br', label: 'Embaixo, à direita', path: 'M2 2h20v7h-9v7H2z' },
 ];
 
 const FORMATS = [
